@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flamenco Compás & Metronome</title>
+<style>
+  :root {
+    --bg: #140b0d;
+    --card: #221216;
+    --accent: #e11d48;
+    --accent-soft: rgba(225, 29, 72, 0.22);
+    --gold: #f59e0b;
+    --text: #fff1f2;
+    --muted: #c9a7ae;
+    --border: rgba(255, 241, 242, 0.14);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: radial-gradient(circle at top, #2c1319 0%, var(--bg) 70%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  /* 合言葉ロック画面 */
+  #lock-screen {
+    width: 100%;
+    max-width: 430px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 28px 22px;
+    text-align: center;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  }
+
+  #lock-screen h1 {
+    font-size: 1.25rem;
+    margin-bottom: 10px;
+  }
+
+  .trilingual-note {
+    font-size: 0.85rem;
+    color: var(--muted);
+    line-height: 1.65;
+    margin-bottom: 18px;
+  }
+
+  .pass-input {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: #170c0e;
+    color: var(--text);
+    font-size: 1rem;
+    text-align: center;
+    letter-spacing: 0.08em;
+    margin-bottom: 12px;
+  }
+
+  .pass-input:focus {
+    outline: 2px solid var(--accent);
+    border-color: transparent;
+  }
+
+  .btn-primary {
+    width: 100%;
+    padding: 13px;
+    border: none;
+    border-radius: 12px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.1s ease, opacity 0.15s ease;
+  }
+
+  .btn-primary:active { transform: scale(0.98); }
+
+  #lock-error {
+    color: #fda4af;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    margin-top: 12px;
+    min-height: 1.4em;
+  }
+
+  /* メインツール画面 */
+  #app-screen {
+    display: none;
+    width: 100%;
+    max-width: 480px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 20px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+  }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .title-group h2 {
+    font-size: 1.1rem;
+    letter-spacing: 0.02em;
+  }
+
+  .title-group span {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .lang-switch {
+    display: flex;
+    gap: 4px;
+    background: #170c0e;
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+
+  .lang-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    padding: 5px 8px;
+    border-radius: 7px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .lang-btn.active {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  /* パロ選択 */
+  .palos {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  .palo-btn {
+    padding: 10px 8px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: #190d10;
+    color: var(--text);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    line-height: 1.35;
+  }
+
+  .palo-btn.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  /* 円形コンパス表示 */
+  .circle-stage {
+    position: relative;
+    width: 250px;
+    height: 250px;
+    margin: 10px auto 18px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(225,29,72,0.12) 0%, rgba(23,12,14,0.92) 72%);
+    border: 2px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .beat-dot {
+    position: absolute;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #2c171c;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 0.82rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: translate(-50%, -50%);
+    transition: transform 0.08s ease, background 0.08s ease, box-shadow 0.08s ease;
+  }
+
+  .beat-dot.accent-beat {
+    border-color: var(--gold);
+    color: #fde68a;
+  }
+
+  .beat-dot.active {
+    background: var(--accent);
+    border-color: #fff;
+    color: #fff;
+    transform: translate(-50%, -50%) scale(1.24);
+    box-shadow: 0 0 18px rgba(225, 29, 72, 0.85);
+  }
+
+  .center-info {
+    text-align: center;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .current-beat-num {
+    font-size: 2.2rem;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+
+  .current-palo-label {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 4px;
+    padding: 0 12px;
+  }
+
+  /* BPM & TAP */
+  .tempo-box {
+    background: #170c0e;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+
+  .tempo-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+
+  .bpm-readout {
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  .bpm-adjust {
+    display: flex;
+    gap: 6px;
+  }
+
+  .mini-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #261418;
+    color: var(--text);
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  .tap-btn {
+    width: 100%;
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(245, 158, 11, 0.5);
+    background: rgba(245, 158, 11, 0.14);
+    color: #fde68a;
+    font-weight: 700;
+    font-size: 0.88rem;
+    cursor: pointer;
+  }
+
+  /* サウンド選択 */
+  .sound-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .sound-btn {
+    padding: 9px 6px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #190d10;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .sound-btn.active {
+    background: rgba(245, 158, 11, 0.2);
+    border-color: var(--gold);
+    color: #fff;
+  }
+
+  .start-btn {
+    width: 100%;
+    padding: 15px;
+    border: none;
+    border-radius: 14px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+  }
+
+  .start-btn.running {
+    background: #be123c;
+  }
+</style>
+</head>
+<body>
+
+  <!-- 合言葉入力画面（EN / ES / JP 併記） -->
+  <div id="lock-screen">
+    <h1>🔒 Compás Access / Acceso / 合言葉</h1>
+    <div class="trilingual-note">
+      Enter your passcode / Introduce tu contraseña / 合言葉を入力してください
+    </div>
+    <input type="text" id="pass-input" class="pass-input" placeholder="compass 2027" autocomplete="off" autocapitalize="none">
+    <button type="button" id="unlock-btn" class="btn-primary">UNLOCK / DESBLOQUEAR / 開く</button>
+    <div id="lock-error"></div>
+  </div>
+
+  <!-- メインツール画面 -->
+  <div id="app-screen">
+    <div class="header">
+      <div class="title-group">
+        <h2>💃 Flamenco Compás</h2>
+        <span id="subtitle">12-Beat & Tangos / Compás de 12 y Tangos / 12拍子・タンゴ</span>
+      </div>
+      <div class="lang-switch">
+        <button type="button" class="lang-btn active" data-lang="ja">日本語</button>
+        <button type="button" class="lang-btn" data-lang="es">ES</button>
+        <button type="button" class="lang-btn" data-lang="en">EN</button>
+      </div>
+    </div>
+
+    <div class="palos">
+      <button type="button" class="palo-btn active" data-palo="alegrias" id="palo-alegrias">Alegrías アレグリアス (12)</button>
+      <button type="button" class="palo-btn" data-palo="buleria" id="palo-buleria">Bulería ブレリア (12)</button>
+      <button type="button" class="palo-btn" data-palo="guajira" id="palo-guajira">Guajira グアヒーラ (12)</button>
+      <button type="button" class="palo-btn" data-palo="tangos" id="palo-tangos">Tangos タンゴ (4)</button>
+    </div>
+
+    <div class="circle-stage" id="circle-stage">
+      <div class="center-info">
+        <div class="current-beat-num" id="beat-num">-</div>
+        <div class="current-palo-label" id="palo-label">Alegrías / アレグリアス</div>
+      </div>
+    </div>
+
+    <div class="tempo-box">
+      <div class="tempo-top">
+        <div class="bpm-readout"><span id="bpm-val">120</span> BPM</div>
+        <div class="bpm-adjust">
+          <button type="button" class="mini-btn" id="bpm-minus">-</button>
+          <button type="button" class="mini-btn" id="bpm-plus">+</button>
+        </div>
+      </div>
+      <input type="range" id="bpm-slider" min="50" max="240" value="120">
+      <button type="button" class="tap-btn" id="tap-btn">TAP TEMPO / TAP / タップ</button>
+    </div>
+
+    <div class="sound-row">
+      <button type="button" class="sound-btn active" data-sound="palma" id="snd-palma">👏 Palma / パルマ</button>
+      <button type="button" class="sound-btn" data-sound="cajon" id="snd-cajon">🥁 Cajón / カホン</button>
+      <button type="button" class="sound-btn" data-sound="click" id="snd-click">⏱ Click / クリック</button>
+    </div>
+
+    <button type="button" class="start-btn" id="toggle-btn">START / EMPEZAR / スタート</button>
+  </div>
+
+<script>
+  // 合言葉（購入者へ案内するコード：compass 2027）
+  const ACCESS_CODE = "compass 2027";
+
+  const PALOS = {
+    alegrias: {
+      name: {
+        ja: "アレグリアス (Alegrías)",
+        es: "Alegrías (アレグリアス)",
+        en: "Alegrías (アレグリアス)"
+      },
+      btn: {
+        ja: "アレグリアス Alegrías (12)",
+        es: "Alegrías アレグリアス (12)",
+        en: "Alegrías アレグリアス (12)"
+      },
+      beats: 12,
+      accents: [3, 6, 8, 10, 12]
+    },
+    buleria: {
+      name: {
+        ja: "ブレリア (Bulería)",
+        es: "Bulería (ブレリア)",
+        en: "Bulería (ブレリア)"
+      },
+      btn: {
+        ja: "ブレリア Bulería (12)",
+        es: "Bulería ブレリア (12)",
+        en: "Bulería ブレリア (12)"
+      },
+      beats: 12,
+      accents: [3, 6, 8, 10, 12]
+    },
+    guajira: {
+      name: {
+        ja: "グアヒーラ (Guajira)",
+        es: "Guajira (グアヒーラ)",
+        en: "Guajira (グアヒーラ)"
+      },
+      btn: {
+        ja: "グアヒーラ Guajira (12)",
+        es: "Guajira グアヒーラ (12)",
+        en: "Guajira グアヒーラ (12)"
+      },
+      beats: 12,
+      accents: [12, 3, 6, 8, 10]
+    },
+    tangos: {
+      name: {
+        ja: "タンゴ (Tangos)",
+        es: "Tangos (タンゴ)",
+        en: "Tangos (タンゴ)"
+      },
+      btn: {
+        ja: "タンゴ Tangos (4)",
+        es: "Tangos タンゴ (4)",
+        en: "Tangos タンゴ (4)"
+      },
+      beats: 4,
+      accents: [2, 4]
+    }
+  };
+
+  const I18N = {
+    ja: {
+      start: "スタート / START / EMPEZAR",
+      stop: "ストップ / STOP / PARAR",
+      tap: "TAP テンポ / TAP TEMPO",
+      palma: "👏 パルマ / Palma",
+      cajon: "🥁 カホン / Cajón",
+      click: "⏱ クリック / Click",
+      wrong: "合言葉が違います / Incorrect passcode / Contraseña incorrecta"
+    },
+    es: {
+      start: "EMPEZAR / START / スタート",
+      stop: "PARAR / STOP / ストップ",
+      tap: "TAP TEMPO / タップ",
+      palma: "👏 Palmas / パルマ",
+      cajon: "🥁 Cajón / カホン",
+      click: "⏱ Click / クリック",
+      wrong: "Contraseña incorrecta / Incorrect passcode / 合言葉が違います"
+    },
+    en: {
+      start: "START / EMPEZAR / スタート",
+      stop: "STOP / PARAR / ストップ",
+      tap: "TAP TEMPO / タップ",
+      palma: "👏 Palma / パルマ",
+      cajon: "🥁 Cajón / カホン",
+      click: "⏱ Click / クリック",
+      wrong: "Incorrect passcode / Contraseña incorrecta / 合言葉が違います"
+    }
+  };
+
+  let lang = "ja";
+  let currentPalo = "alegrias";
+  let currentSound = "palma";
+  let bpm = 120;
+  let isRunning = false;
+  let stepIndex = 0;
+  let timerId = null;
+  let audioCtx = null;
+  let tapTimes = [];
+
+  // ロック解除処理
+  const lockScreen = document.getElementById("lock-screen");
+  const appScreen = document.getElementById("app-screen");
+  const passInput = document.getElementById("pass-input");
+  const unlockBtn = document.getElementById("unlock-btn");
+  const lockError = document.getElementById("lock-error");
+
+  function normalizeCode(str) {
+    return str.trim().replace(/\s+/g, " ").toLowerCase();
+  }
+
+  function tryUnlock() {
+    if (normalizeCode(passInput.value) === normalizeCode(ACCESS_CODE)) {
+      lockScreen.style.display = "none";
+      appScreen.style.display = "block";
+      renderBeatDots();
+      updateTexts();
+    } else {
+      lockError.textContent = I18N[lang].wrong;
+    }
+  }
+
+  unlockBtn.addEventListener("click", tryUnlock);
+  passInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") tryUnlock();
+  });
+
+  // Web Audio API 簡易サウンド生成
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+  }
+
+  function playBeatSound(isAccent) {
+    ensureAudio();
+    const now = audioCtx.currentTime;
+
+    if (currentSound === "click") {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(isAccent ? 1100 : 750, now);
+      gain.gain.setValueAtTime(isAccent ? 0.25 : 0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    } else if (currentSound === "cajon") {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(isAccent ? 135 : 210, now);
+      osc.frequency.exponentialRampToValueAtTime(48, now + 0.12);
+      gain.gain.setValueAtTime(isAccent ? 0.4 : 0.24, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } else {
+      const bufferSize = Math.floor(audioCtx.sampleRate * 0.08);
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+      }
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(isAccent ? 1950 : 1550, now);
+      filter.Q.setValueAtTime(1.8, now);
+
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(isAccent ? 0.45 : 0.26, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      noise.start(now);
+    }
+  }
+
+  // 円形拍子ドット描画
+  const circleStage = document.getElementById("circle-stage");
+  const beatNumEl = document.getElementById("beat-num");
+  const paloLabelEl = document.getElementById("palo-label");
+
+  function renderBeatDots() {
+    circleStage.querySelectorAll(".beat-dot").forEach(el => el.remove());
+    const paloObj = PALOS[currentPalo];
+    const total = paloObj.beats;
+    const radius = 98;
+    const cx = 125;
+    const cy = 125;
+
+    for (let i = 1; i <= total; i++) {
+      const angle = ((i - 1) / total) * Math.PI * 2 - Math.PI / 2;
+      const x = cx + radius * Math.cos(angle);
+      const y = cy + radius * Math.sin(angle);
+
+      const dot = document.createElement("div");
+      dot.className = "beat-dot";
+      if (paloObj.accents.includes(i)) {
+        dot.classList.add("accent-beat");
+      }
+      dot.dataset.beat = i;
+      dot.style.left = `${x}px`;
+      dot.style.top = `${y}px`;
+      dot.textContent = i;
+      circleStage.appendChild(dot);
+    }
+    paloLabelEl.textContent = paloObj.name[lang];
+  }
+
+  function highlightBeat(beatNumber) {
+    circleStage.querySelectorAll(".beat-dot").forEach(dot => {
+      dot.classList.toggle("active", Number(dot.dataset.beat) === beatNumber);
+    });
+    beatNumEl.textContent = beatNumber;
+  }
+
+  function stopMetronome() {
+    isRunning = false;
+    clearInterval(timerId);
+    timerId = null;
+    stepIndex = 0;
+    beatNumEl.textContent = "-";
+    circleStage.querySelectorAll(".beat-dot").forEach(dot => dot.classList.remove("active"));
+    updateTexts();
+  }
+
+  function startMetronome() {
+    ensureAudio();
+    stopMetronome();
+    isRunning = true;
+    updateTexts();
+
+    const paloObj = PALOS[currentPalo];
+    const intervalMs = (60 / bpm) * 1000;
+
+    const tick = () => {
+      const beatNum = (stepIndex % paloObj.beats) + 1;
+      const isAccent = paloObj.accents.includes(beatNum);
+      highlightBeat(beatNum);
+      playBeatSound(isAccent);
+      stepIndex++;
+    };
+
+    tick();
+    timerId = setInterval(tick, intervalMs);
+  }
+
+  document.getElementById("toggle-btn").addEventListener("click", () => {
+    if (isRunning) {
+      stopMetronome();
+    } else {
+      startMetronome();
+    }
+  });
+
+  // パロ切り替え
+  document.querySelectorAll(".palo-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".palo-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentPalo = btn.dataset.palo;
+      renderBeatDots();
+      if (isRunning) startMetronome();
+    });
+  });
+
+  // サウンド切り替え
+  document.querySelectorAll(".sound-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".sound-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentSound = btn.dataset.sound;
+      ensureAudio();
+      playBeatSound(true);
+    });
+  });
+
+  // BPMコントロール
+  const bpmSlider = document.getElementById("bpm-slider");
+  const bpmVal = document.getElementById("bpm-val");
+
+  function setBpm(newBpm) {
+    bpm = Math.max(50, Math.min(240, Math.round(newBpm)));
+    bpmSlider.value = bpm;
+    bpmVal.textContent = bpm;
+    if (isRunning) startMetronome();
+  }
+
+  bpmSlider.addEventListener("input", (e) => setBpm(e.target.value));
+  document.getElementById("bpm-minus").addEventListener("click", () => setBpm(bpm - 2));
+  document.getElementById("bpm-plus").addEventListener("click", () => setBpm(bpm + 2));
+
+  // TAPテンポ
+  document.getElementById("tap-btn").addEventListener("click", () => {
+    const now = Date.now();
+    tapTimes = tapTimes.filter(t => now - t < 2500);
+    tapTimes.push(now);
+    if (tapTimes.length >= 2) {
+      const diffs = [];
+      for (let i = 1; i < tapTimes.length; i++) {
+        diffs.push(tapTimes[i] - tapTimes[i - 1]);
+      }
+      const avgMs = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+      setBpm(60000 / avgMs);
+    }
+  });
+
+  // 言語切り替え
+  function updateTexts() {
+    const t = I18N[lang];
+    document.getElementById("toggle-btn").textContent = isRunning ? t.stop : t.start;
+    document.getElementById("tap-btn").textContent = t.tap;
+    document.getElementById("snd-palma").textContent = t.palma;
+    document.getElementById("snd-cajon").textContent = t.cajon;
+    document.getElementById("snd-click").textContent = t.click;
+    document.getElementById("palo-alegrias").textContent = PALOS.alegrias.btn[lang];
+    document.getElementById("palo-buleria").textContent = PALOS.buleria.btn[lang];
+    document.getElementById("palo-guajira").textContent = PALOS.guajira.btn[lang];
+    document.getElementById("palo-tangos").textContent = PALOS.tangos.btn[lang];
+    paloLabelEl.textContent = PALOS[currentPalo].name[lang];
+  }
+
+  document.querySelectorAll(".lang-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".lang-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      lang = btn.dataset.lang;
+      updateTexts();
+    });
+  });
+</script>
+</body>
+</html>
